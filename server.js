@@ -1,29 +1,39 @@
+require('dotenv').config();
 const express = require('express');
 const mysql = require('mysql2');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const bodyParser = require('body-parser');
 const cors = require('cors');
+const path = require('path');
 
 const app = express();
+
 app.use(bodyParser.json());
 app.use(cors());
+app.use(express.static(path.join(__dirname, 'public')));
 
-const JWT_SECRET = 'your_jwt_secret'; // Replace with an environment variable in production
+// Use environment variables for config
+const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret';
 
-const db = mysql.createConnection({
-  host: 'localhost',
-  user: 'root',
-  password: '0000', // Your MySQL password here
-  database: 'company_management',
-});
+const dbConfig = {
+  host: process.env.DB_HOST || 'localhost',
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASS || '0000',
+  database: process.env.DB_NAME || 'company_management',
+};
+
+const db = mysql.createConnection(dbConfig);
 
 db.connect(err => {
-  if (err) throw err;
+  if (err) {
+    console.error('MySQL connection failed:', err);
+    process.exit(1);
+  }
   console.log('MySQL Connected');
 });
 
-// AUTH Middleware
+// Authentication middleware
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   if (!authHeader) return res.sendStatus(401);
@@ -36,7 +46,8 @@ const authenticateToken = (req, res, next) => {
     next();
   });
 };
-// Role check middleware
+
+// Role authorization middleware
 const authorizeRoles = (...roles) => {
   return (req, res, next) => {
     if (!roles.includes(req.user.role)) {
@@ -51,17 +62,22 @@ app.post('/api/register', async (req, res) => {
   const { name, email, password, role } = req.body;
   if (!name || !email || !password)
     return res.status(400).json({ message: 'Missing required fields' });
-  const hashedPassword = await bcrypt.hash(password, 10);
-  const sql = 'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)';
-  db.query(sql, [name, email, hashedPassword, role || 'employee'], (err, result) => {
-    if (err) {
-      if (err.code === 'ER_DUP_ENTRY')
-        return res.status(400).json({ message: 'Email already registered' });
-      return res.status(500).json({ error: err });
-    }
-    res.json({ message: 'User registered successfully', userId: result.insertId });
-  });
+  try {
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const sql = 'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)';
+    db.query(sql, [name, email, hashedPassword, role || 'employee'], (err, result) => {
+      if (err) {
+        if (err.code === 'ER_DUP_ENTRY')
+          return res.status(400).json({ message: 'Email already registered' });
+        return res.status(500).json({ error: err });
+      }
+      res.json({ message: 'User registered successfully', userId: result.insertId });
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
+
 app.post('/api/login', (req, res) => {
   const { email, password } = req.body;
   if (!email || !password)
@@ -83,7 +99,7 @@ app.post('/api/login', (req, res) => {
   });
 });
 
-// USERS for Payroll (Dropdowns)
+// USERS for payroll dropdowns
 app.get('/api/users', authenticateToken, authorizeRoles('admin', 'manager'), (req, res) => {
   db.query('SELECT id, name FROM users', (err, results) => {
     if (err) return res.status(500).json({ error: err });
@@ -91,7 +107,7 @@ app.get('/api/users', authenticateToken, authorizeRoles('admin', 'manager'), (re
   });
 });
 
-// EXPENSES
+// EXPENSES CRUD
 app.post('/api/expenses', authenticateToken, (req, res) => {
   const { amount, expense_type, description, expense_date } = req.body;
   if (!amount || !expense_type || !expense_date)
@@ -112,7 +128,7 @@ app.get('/api/expenses', authenticateToken, authorizeRoles('admin', 'manager'), 
   });
 });
 
-// ORDERS
+// ORDERS CRUD
 app.post('/api/orders', authenticateToken, (req, res) => {
   const { product_name, quantity_ordered, quantity_delivered, order_date } = req.body;
   if (!product_name || !quantity_ordered || !order_date)
@@ -137,7 +153,7 @@ app.get('/api/orders', authenticateToken, authorizeRoles('admin', 'manager'), (r
   });
 });
 
-// PRODUCTION
+// PRODUCTION CRUD
 app.post('/api/production', authenticateToken, (req, res) => {
   const { product_name, quantity_produced, production_date } = req.body;
   if (!product_name || !quantity_produced || !production_date)
@@ -174,13 +190,13 @@ app.post('/api/workers', authenticateToken, authorizeRoles('admin', 'manager'), 
   });
 });
 
-// ATTENDANCE
+// ATTENDANCE CRUD
 app.post('/api/attendance', authenticateToken, authorizeRoles('admin', 'manager'), (req, res) => {
   const { worker_id, status, attendance_date } = req.body;
   if (!worker_id || !status || !attendance_date)
     return res.status(400).json({ message: 'Missing required fields' });
 
-  // Upsert (prevent duplicate for same day/worker)
+  // Upsert attendance record to avoid duplicates for same day and worker
   db.query(
     'SELECT * FROM attendance WHERE worker_id = ? AND attendance_date = ?',
     [worker_id, attendance_date],
@@ -263,7 +279,7 @@ app.get('/api/deductions/:user_id', authenticateToken, (req, res) => {
   });
 });
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
