@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Company Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    body { background:#f4f7fa; min-height:100vh; display:flex; justify-content:center; align-items:center; padding:20px; }
+    .card { max-width:400px; width:100%; padding:20px; border-radius:12px; box-shadow:0 0 25px rgba(0,0,0,0.06); }
+    .nav-link { cursor: pointer; }
+    #main-section { max-width:900px; width:100%; }
+    table th, table td { vertical-align:middle; }
+    @media (max-width:576px) { .card, #main-section { max-width:100%; } }
+  </style>
+</head>
+<body>
+  <!-- Authentication -->
+  <div id="auth-container" class="card">
+    <ul class="nav nav-pills nav-justified mb-4">
+      <li class="nav-item"><a class="nav-link active" id="login-tab">Login</a></li>
+      <li class="nav-item"><a class="nav-link" id="register-tab">Sign Up</a></li>
+    </ul>
+    <div id="login-form-container">
+      <h3 class="mb-3 text-center">Login</h3>
+      <form id="login-form" novalidate>
+        <div class="mb-3">
+          <label for="login-email" class="form-label">Email</label>
+          <input type="email" class="form-control" id="login-email" required />
+          <div class="invalid-feedback">Please enter a valid email.</div>
+        </div>
+        <div class="mb-3">
+          <label for="login-password" class="form-label">Password</label>
+          <input type="password" class="form-control" id="login-password" minlength="6" required />
+          <div class="invalid-feedback">Enter your password (6+ chars).</div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Login</button>
+      </form>
+      <div id="login-message" class="text-danger text-center mt-3"></div>
+    </div>
+    <div id="register-form-container" style="display:none;">
+      <h3 class="mb-3 text-center">Sign Up</h3>
+      <form id="register-form" novalidate>
+        <div class="mb-3">
+          <label for="register-name" class="form-label">Full Name</label>
+          <input type="text" class="form-control" id="register-name" required />
+          <div class="invalid-feedback">Enter your name.</div>
+        </div>
+        <div class="mb-3">
+          <label for="register-email" class="form-label">Email</label>
+          <input type="email" class="form-control" id="register-email" required />
+          <div class="invalid-feedback">Enter a valid email.</div>
+        </div>
+        <div class="mb-3">
+          <label for="register-password" class="form-label">Password</label>
+          <input type="password" class="form-control" id="register-password" minlength="6" required />
+          <div class="invalid-feedback">At least 6 characters.</div>
+        </div>
+        <div class="mb-4">
+          <label for="register-role" class="form-label">Role</label>
+          <select class="form-select" id="register-role" required>
+            <option value="employee" selected>Employee</option>
+            <option value="manager">Manager</option>
+            <option value="admin">Admin</option>
+          </select>
+          <div class="invalid-feedback">Select a role.</div>
+        </div>
+        <button type="submit" class="btn btn-success w-100">Register</button>
+      </form>
+      <div id="register-message" class="text-danger text-center mt-3"></div>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="main-section" class="container mt-4" style="display:none;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+      <h2>Dashboard</h2>
+      <button id="logout-btn" class="btn btn-outline-danger">Logout</button>
+    </div>
+
+    <ul class="nav nav-tabs mb-4" id="module-tabs">
+      <li class="nav-item"><a class="nav-link active" id="tab-expenses">Expenses</a></li>
+      <li class="nav-item"><a class="nav-link" id="tab-orders">Orders</a></li>
+      <li class="nav-item"><a class="nav-link" id="tab-production">Production</a></li>
+      <li class="nav-item"><a class="nav-link" id="tab-attendance">Attendance</a></li>
+      <li class="nav-item"><a class="nav-link" id="tab-payroll">Payroll</a></li>
+    </ul>
+
+    <!-- Expenses Section -->
+    <div id="expense-section">
+      <div class="card p-4 shadow-sm mb-4">
+        <h4>Add Expense</h4>
+        <form id="expense-form" class="row g-3">
+          <div class="col-md-4"><input type="number" id="expense-amount" placeholder="Amount" min="0" step="0.01" class="form-control" required /></div>
+          <div class="col-md-4"><select id="expense-type" class="form-select" required>
+            <option value="utilities">Utilities</option>
+            <option value="raw_materials">Raw Materials</option>
+            <option value="maintenance">Maintenance</option>
+            <option value="other">Other</option>
+          </select></div>
+          <div class="col-md-4"><input type="date" id="expense-date" class="form-control" required /></div>
+          <div class="col-12"><input type="text" id="expense-description" class="form-control" placeholder="Description (Optional)" maxlength="255" /></div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Add Expense</button></div>
+        </form>
+        <div id="expense-message" class="mt-3 text-success"></div>
+      </div>
+      <div class="card shadow-sm">
+        <h4 class="p-3 border-bottom">Expense List</h4>
+        <table class="table table-striped mb-0">
+          <thead><tr><th>ID</th><th>Amount</th><th>Type</th><th>Description</th><th>Date</th><th>User</th></tr></thead>
+          <tbody id="expenses-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Orders Section -->
+    <div id="orders-section" style="display:none;">
+      <div class="card p-4 shadow-sm mb-4">
+        <h4>Add Order</h4>
+        <form id="order-form" class="row g-3" novalidate>
+          <div class="col-md-6"><input type="text" id="order-product" placeholder="Product Name" class="form-control" required /></div>
+          <div class="col-md-3"><input type="number" id="order-quantity-ordered" placeholder="Quantity Ordered" min="1" class="form-control" required /></div>
+          <div class="col-md-3"><input type="number" id="order-quantity-delivered" placeholder="Quantity Delivered" min="0" class="form-control" value="0" /></div>
+          <div class="col-md-6"><input type="date" id="order-date" class="form-control" required /></div>
+          <div class="col-12"><button class="btn btn-success" type="submit">Add Order</button></div>
+        </form>
+        <div id="order-message" class="mt-3"></div>
+      </div>
+      <div class="card shadow-sm">
+        <h4 class="p-3 border-bottom">Orders List</h4>
+        <table class="table table-striped mb-0">
+          <thead><tr><th>ID</th><th>Product</th><th>Qty Ordered</th><th>Qty Delivered</th><th>Date</th><th>User</th></tr></thead>
+          <tbody id="orders-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Production Section -->
+    <div id="production-section" style="display:none;">
+      <div class="card p-4 shadow-sm mb-4">
+        <h4>Add Production Record</h4>
+        <form id="production-form" class="row g-3" novalidate>
+          <div class="col-md-6"><input type="text" id="production-product" placeholder="Product Name" class="form-control" required /></div>
+          <div class="col-md-3"><input type="number" id="production-quantity" placeholder="Quantity Produced" min="1" class="form-control" required /></div>
+          <div class="col-md-3"><input type="date" id="production-date" class="form-control" required /></div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Add Production</button></div>
+        </form>
+        <div id="production-message" class="mt-3"></div>
+      </div>
+      <div class="card shadow-sm">
+        <h4 class="p-3 border-bottom">Production History</h4>
+        <table class="table table-striped mb-0">
+          <thead><tr><th>ID</th><th>Product</th><th>Quantity</th><th>Date</th><th>User</th></tr></thead>
+          <tbody id="production-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Attendance Section -->
+    <div id="attendance-section" style="display:none;">
+      <div class="card p-4 shadow-sm mb-4">
+        <h4>Mark Attendance</h4>
+        <form id="attendance-form" class="row g-3">
+          <div class="col-md-6">
+            <select id="attendance-worker" class="form-select" required>
+              <option value="">Select Worker</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <select id="attendance-status" class="form-select" required>
+              <option value="">Present/Absent</option>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <input type="date" id="attendance-date" class="form-control" required />
+          </div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Record Attendance</button></div>
+        </form>
+        <div id="attendance-message" class="mt-3"></div>
+      </div>
+      <div class="card shadow-sm">
+        <h4 class="p-3 border-bottom">Attendance Records</h4>
+        <table class="table table-striped mb-0">
+          <thead><tr><th>ID</th><th>Worker</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody id="attendance-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Payroll Section -->
+    <div id="payroll-section" style="display:none;">
+      <div class="card p-4 shadow-sm mb-4">
+        <h4>Add Salary Record</h4>
+        <form id="salary-form" class="row g-3">
+          <div class="col-md-6">
+            <select id="salary-user" class="form-select" required>
+              <option value="">Select User</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <input type="number" id="salary-base" placeholder="Base Salary" min="0" step="0.01" class="form-control" required />
+          </div>
+          <div class="col-md-3">
+            <input type="date" id="salary-from" class="form-control" required />
+          </div>
+          <div class="col-md-3">
+            <input type="date" id="salary-to" class="form-control" />
+          </div>
+          <div class="col-12"><button class="btn btn-primary" type="submit">Add Salary</button></div>
+        </form>
+        <div id="salary-message" class="mt-3"></div>
+      </div>
+
+      <div class="card p-4 shadow-sm mb-4">
+        <h4>Add Salary Deduction</h4>
+        <form id="deduction-form" class="row g-3">
+          <div class="col-md-6">
+            <select id="deduction-user" class="form-select" required>
+              <option value="">Select User</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <input type="number" id="deduction-amount" placeholder="Amount" min="0" step="0.01" class="form-control" required />
+          </div>
+          <div class="col-md-3">
+            <input type="date" id="deduction-date" class="form-control" required />
+          </div>
+          <div class="col-12"><input type="text" id="deduction-reason" class="form-control" placeholder="Reason" maxlength="255" required /></div>
+          <div class="col-12"><button class="btn btn-danger" type="submit">Add Deduction</button></div>
+        </form>
+        <div id="deduction-message" class="mt-3"></div>
+      </div>
+
+      <div class="card shadow-sm">
+        <h4 class="p-3 border-bottom">Salary History</h4>
+        <table class="table table-striped mb-0">
+          <thead><tr><th>ID</th><th>User</th><th>Base Salary</th><th>From</th><th>To</th></tr></thead>
+          <tbody id="salary-table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="card shadow-sm">
+        <h4 class="p-3 border-bottom">Deductions</h4>
+        <table class="table table-striped mb-0">
+          <thead><tr><th>ID</th><th>User</th><th>Amount</th><th>Reason</th><th>Date</th></tr></thead>
+          <tbody id="deduction-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- Bootstrap Bundle JS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const apiBase = "http://localhost:3000/api";
+
+
+// Get elements
+const loginTab = document.getElementById('login-tab');
+const registerTab = document.getElementById('register-tab');
+const loginFormContainer = document.getElementById('login-form-container');
+const registerFormContainer = document.getElementById('register-form-container');
+
+const loginForm = document.getElementById('login-form');
+const loginEmail = document.getElementById('login-email');
+const loginPassword = document.getElementById('login-password');
+const loginMessage = document.getElementById('login-message');
+
+const registerForm = document.getElementById('register-form');
+const registerName = document.getElementById('register-name');
+const registerEmail = document.getElementById('register-email');
+const registerPassword = document.getElementById('register-password');
+const registerRole = document.getElementById('register-role');
+const registerMessage = document.getElementById('register-message');
+
+const authContainer = document.getElementById('auth-container');
+const mainSection = document.getElementById('main-section');
+const logoutBtn = document.getElementById('logout-btn');
+
+const tabExpenses = document.getElementById('tab-expenses');
+const tabOrders = document.getElementById('tab-orders');
+const tabProduction = document.getElementById('tab-production');
+const tabAttendance = document.getElementById('tab-attendance');
+const tabPayroll = document.getElementById('tab-payroll');
+
+const expenseSection = document.getElementById('expense-section');
+const ordersSection = document.getElementById('orders-section');
+const productionSection = document.getElementById('production-section');
+const attendanceSection = document.getElementById('attendance-section');
+const payrollSection = document.getElementById('payroll-section');
+
+const expenseForm = document.getElementById('expense-form');
+const expenseAmount = document.getElementById('expense-amount');
+const expenseType = document.getElementById('expense-type');
+const expenseDate = document.getElementById('expense-date');
+const expenseDescription = document.getElementById('expense-description');
+const expenseMessage = document.getElementById('expense-message');
+const expensesTableBody = document.getElementById('expenses-table-body');
+
+const orderForm = document.getElementById('order-form');
+const orderProduct = document.getElementById('order-product');
+const orderQuantityOrdered = document.getElementById('order-quantity-ordered');
+const orderQuantityDelivered = document.getElementById('order-quantity-delivered');
+const orderDate = document.getElementById('order-date');
+const orderMessage = document.getElementById('order-message');
+const ordersTableBody = document.getElementById('orders-table-body');
+
+const productionForm = document.getElementById('production-form');
+const productionProduct = document.getElementById('production-product');
+const productionQuantity = document.getElementById('production-quantity');
+const productionDate = document.getElementById('production-date');
+const productionMessage = document.getElementById('production-message');
+const productionTableBody = document.getElementById('production-table-body');
+
+const attendanceForm = document.getElementById('attendance-form');
+const attendanceWorker = document.getElementById('attendance-worker');
+const attendanceStatus = document.getElementById('attendance-status');
+const attendanceDate = document.getElementById('attendance-date');
+const attendanceMessage = document.getElementById('attendance-message');
+const attendanceTableBody = document.getElementById('attendance-table-body');
+
+const salaryForm = document.getElementById('salary-form');
+const salaryUser = document.getElementById('salary-user');
+const salaryBase = document.getElementById('salary-base');
+const salaryFrom = document.getElementById('salary-from');
+const salaryTo = document.getElementById('salary-to');
+const salaryMessage = document.getElementById('salary-message');
+const salaryTableBody = document.getElementById('salary-table-body');
+
+const deductionForm = document.getElementById('deduction-form');
+const deductionUser = document.getElementById('deduction-user');
+const deductionAmount = document.getElementById('deduction-amount');
+const deductionDate = document.getElementById('deduction-date');
+const deductionReason = document.getElementById('deduction-reason');
+const deductionMessage = document.getElementById('deduction-message');
+const deductionTableBody = document.getElementById('deduction-table-body');
+
+
+let token = localStorage.getItem('token') || null;
+let userInfo = JSON.parse(localStorage.getItem('user')) || null;
+
+
+// Utility functions
+function clearMessages() {
+  loginMessage.textContent = '';
+  registerMessage.textContent = '';
+  expenseMessage.textContent = '';
+  orderMessage.textContent = '';
+  productionMessage.textContent = '';
+  attendanceMessage.textContent = '';
+  salaryMessage.textContent = '';
+  deductionMessage.textContent = '';
+}
+
+function authHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer ' + token
+  };
+}
+
+function hideAllSections() {
+  expenseSection.style.display = 'none';
+  ordersSection.style.display = 'none';
+  productionSection.style.display = 'none';
+  attendanceSection.style.display = 'none';
+  payrollSection.style.display = 'none';
+}
+
+function setActiveTab(activeTab) {
+  [tabExpenses, tabOrders, tabProduction, tabAttendance, tabPayroll].forEach(tab => {
+    tab.classList.remove('active');
+  });
+  activeTab.classList.add('active');
+}
+
+
+// Auth tab switching
+loginTab.onclick = () => {
+  loginTab.classList.add('active');
+  registerTab.classList.remove('active');
+  loginFormContainer.style.display = '';
+  registerFormContainer.style.display = 'none';
+  clearMessages();
+};
+registerTab.onclick = () => {
+  registerTab.classList.add('active');
+  loginTab.classList.remove('active');
+  registerFormContainer.style.display = '';
+  loginFormContainer.style.display = 'none';
+  clearMessages();
+};
+
+
+// Register form submit
+registerForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  clearMessages();
+  if (!registerForm.checkValidity()) {
+    registerForm.classList.add('was-validated');
+    return;
+  }
+  const data = {
+    name: registerName.value.trim(),
+    email: registerEmail.value.trim(),
+    password: registerPassword.value,
+    role: registerRole.value
+  };
+  try {
+    const res = await fetch(apiBase + '/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if (res.ok) {
+      registerForm.reset();
+      registerForm.classList.remove('was-validated');
+      registerMessage.classList.remove('text-danger');
+      registerMessage.classList.add('text-success');
+      registerMessage.textContent = 'Registration successful! You can now login.';
+      loginTab.click();
+    } else {
+      registerMessage.classList.remove('text-success');
+      registerMessage.classList.add('text-danger');
+      registerMessage.textContent = result.message || 'Registration failed.';
+    }
+  } catch {
+    registerMessage.classList.remove('text-success');
+    registerMessage.classList.add('text-danger');
+    registerMessage.textContent = 'Network error, please try again.';
+  }
+});
+
+// Login form submit
+loginForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  clearMessages();
+  if (!loginForm.checkValidity()) {
+    loginForm.classList.add('was-validated');
+    return;
+  }
+  const data = {
+    email: loginEmail.value.trim(),
+    password: loginPassword.value
+  };
+  try {
+    const res = await fetch(apiBase + '/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if (res.ok && result.token) {
+      token = result.token;
+      userInfo = result.user;
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(userInfo));
+      loginForm.reset();
+      renderUI();
+    } else {
+      loginMessage.textContent = result.message || 'Login failed.';
+    }
+  } catch {
+    loginMessage.textContent = 'Network error, please try again.';
+  }
+});
+
+// Logout
+logoutBtn.onclick = () => {
+  token = null;
+  userInfo = null;
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  renderUI();
+};
+
+// Tab click handlers
+tabExpenses.onclick = () => {
+  setActiveTab(tabExpenses);
+  hideAllSections();
+  expenseSection.style.display = 'block';
+  loadExpenses();
+  clearMessages();
+};
+tabOrders.onclick = () => {
+  setActiveTab(tabOrders);
+  hideAllSections();
+  ordersSection.style.display = 'block';
+  loadOrders();
+  clearMessages();
+};
+tabProduction.onclick = () => {
+  setActiveTab(tabProduction);
+  hideAllSections();
+  productionSection.style.display = 'block';
+  loadProduction();
+  clearMessages();
+};
+tabAttendance.onclick = () => {
+  setActiveTab(tabAttendance);
+  hideAllSections();
+  attendanceSection.style.display = 'block';
+  loadWorkersForAttendance();
+  loadAttendance();
+  clearMessages();
+};
+tabPayroll.onclick = () => {
+  setActiveTab(tabPayroll);
+  hideAllSections();
+  payrollSection.style.display = 'block';
+  loadUsersForPayroll();
+  loadSalaries();
+  loadDeductions();
+  clearMessages();
+};
+
+// Render UI on load or state changes
+function renderUI() {
+  clearMessages();
+  if(token && userInfo) {
+    authContainer.style.display = 'none';
+    mainSection.style.display = 'block';
+    setActiveTab(tabExpenses);
+    hideAllSections();
+    expenseSection.style.display = 'block';
+    loadExpenses();
+  } else {
+    authContainer.style.display = 'block';
+    mainSection.style.display = 'none';
+    loginTab.click();
+  }
+}
+
+
+// Expenses CRUD
+async function loadExpenses() {
+  expenseMessage.textContent = '';
+  expensesTableBody.innerHTML = '<tr><td colspan="6" class="text-center">Loading...</td></tr>';
+  try {
+    const res = await fetch(apiBase + '/expenses', { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    if(data.length === 0){
+      expensesTableBody.innerHTML = '<tr><td colspan="6" class="text-center">No expenses found.</td></tr>';
+      return;
+    }
+    expensesTableBody.innerHTML = '';
+    data.forEach(exp => {
+      expensesTableBody.innerHTML += `
+        <tr>
+          <td>${exp.id}</td>
+          <td>${parseFloat(exp.amount).toFixed(2)}</td>
+          <td>${exp.expense_type.replace('_', ' ')}</td>
+          <td>${exp.description || ''}</td>
+          <td>${exp.expense_date}</td>
+          <td>${exp.user_name || 'N/A'}</td>
+        </tr>`;
+    });
+  } catch {
+    expensesTableBody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Failed to load expenses. Please login again.</td></tr>';
+  }
+}
+
+expenseForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  expenseMessage.textContent = '';
+  if (!expenseForm.checkValidity()) {
+    expenseForm.classList.add('was-validated');
+    return;
+  }
+  const data = {
+    amount: parseFloat(expenseAmount.value),
+    expense_type: expenseType.value,
+    description: expenseDescription.value.trim(),
+    expense_date: expenseDate.value
+  };
+
+  try {
+    const res = await fetch(apiBase + '/expenses', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if (res.ok) {
+      expenseMessage.classList.remove('text-danger');
+      expenseMessage.classList.add('text-success');
+      expenseMessage.textContent = 'Expense added successfully!';
+      expenseForm.reset();
+      expenseForm.classList.remove('was-validated');
+      loadExpenses();
+    } else {
+      expenseMessage.classList.remove('text-success');
+      expenseMessage.classList.add('text-danger');
+      expenseMessage.textContent = result.message || 'Failed to add expense.';
+    }
+  } catch {
+    expenseMessage.classList.remove('text-success');
+    expenseMessage.classList.add('text-danger');
+    expenseMessage.textContent = 'Network error, please try again.';
+  }
+});
+
+// Orders CRUD
+async function loadOrders() {
+  orderMessage.textContent = '';
+  ordersTableBody.innerHTML = '<tr><td colspan="6" class="text-center">Loading...</td></tr>';
+  try {
+    const res = await fetch(apiBase + '/orders', { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    if(data.length === 0){
+      ordersTableBody.innerHTML = '<tr><td colspan="6" class="text-center">No orders found.</td></tr>';
+      return;
+    }
+    ordersTableBody.innerHTML = '';
+    data.forEach(order => {
+      ordersTableBody.innerHTML += `
+        <tr>
+          <td>${order.id}</td>
+          <td>${order.product_name}</td>
+          <td>${order.quantity_ordered}</td>
+          <td>${order.quantity_delivered}</td>
+          <td>${order.order_date}</td>
+          <td>${order.user_name || 'N/A'}</td>
+        </tr>`;
+    });
+  } catch {
+    ordersTableBody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Failed to load orders. Please login again.</td></tr>';
+  }
+}
+
+orderForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  orderMessage.textContent = '';
+  if(!orderForm.checkValidity()){
+    orderForm.classList.add('was-validated');
+    return;
+  }
+
+  const data = {
+    product_name: orderProduct.value.trim(),
+    quantity_ordered: parseInt(orderQuantityOrdered.value),
+    quantity_delivered: parseInt(orderQuantityDelivered.value),
+    order_date: orderDate.value
+  };
+
+  try{
+    const res = await fetch(apiBase + '/orders',{
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if(res.ok){
+      orderMessage.classList.remove('text-danger');
+      orderMessage.classList.add('text-success');
+      orderMessage.textContent = 'Order added successfully!';
+      orderForm.reset();
+      orderForm.classList.remove('was-validated');
+      loadOrders();
+    } else{
+      orderMessage.classList.remove('text-success');
+      orderMessage.classList.add('text-danger');
+      orderMessage.textContent = result.message || 'Failed to add order.';
+    }
+  }catch{
+    orderMessage.classList.remove('text-success');
+    orderMessage.classList.add('text-danger');
+    orderMessage.textContent = 'Network error. Please try again.';
+  }
+});
+
+// Production CRUD
+async function loadProduction() {
+  productionMessage.textContent = '';
+  productionTableBody.innerHTML = '<tr><td colspan="5" class="text-center">Loading...</td></tr>';
+  try{
+    const res = await fetch(apiBase + '/production',{headers:authHeaders()});
+    if(!res.ok) throw new Error();
+    const data = await res.json();
+    if(data.length === 0){
+      productionTableBody.innerHTML = '<tr><td colspan="5" class="text-center">No production records found.</td></tr>';
+      return;
+    }
+    productionTableBody.innerHTML = '';
+    data.forEach(rec => {
+      productionTableBody.innerHTML += `
+      <tr>
+        <td>${rec.id}</td>
+        <td>${rec.product_name}</td>
+        <td>${rec.quantity_produced}</td>
+        <td>${rec.production_date}</td>
+        <td>${rec.user_name || 'N/A'}</td>
+      </tr>`;
+    });
+  }catch{
+    productionTableBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Failed to load production records.</td></tr>';
+  }
+}
+
+productionForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  productionMessage.textContent = '';
+  if(!productionForm.checkValidity()){
+    productionForm.classList.add('was-validated');
+    return;
+  }
+
+  const data = {
+    product_name: productionProduct.value.trim(),
+    quantity_produced: parseInt(productionQuantity.value),
+    production_date: productionDate.value
+  };
+
+  try{
+    const res = await fetch(apiBase + '/production',{
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if(res.ok){
+      productionMessage.classList.remove('text-danger');
+      productionMessage.classList.add('text-success');
+      productionMessage.textContent = 'Production record added!';
+      productionForm.reset();
+      productionForm.classList.remove('was-validated');
+      loadProduction();
+    }else{
+      productionMessage.classList.remove('text-success');
+      productionMessage.classList.add('text-danger');
+      productionMessage.textContent = result.message || 'Failed to add production.';
+    }
+  }catch{
+    productionMessage.classList.remove('text-success');
+    productionMessage.classList.add('text-danger');
+    productionMessage.textContent = 'Network error, please try again.';
+  }
+});
+
+// Attendance
+async function loadWorkersForAttendance() {
+  attendanceWorker.innerHTML = '<option value="">Loading...</option>';
+  try {
+    const res = await fetch(apiBase + '/workers', { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    attendanceWorker.innerHTML = '<option value="">Select Worker</option>';
+    data.forEach(worker => {
+      attendanceWorker.innerHTML += `<option value="${worker.id}">${worker.worker_name}</option>`;
+    });
+  } catch {
+    attendanceWorker.innerHTML = '<option value="">Failed to load workers</option>';
+  }
+}
+
+async function loadAttendance() {
+  attendanceMessage.textContent = '';
+  attendanceTableBody.innerHTML = '<tr><td colspan="4" class="text-center">Loading...</td></tr>';
+  try {
+    const res = await fetch(apiBase + '/attendance', { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    if (data.length === 0) {
+      attendanceTableBody.innerHTML = '<tr><td colspan="4" class="text-center">No attendance records found.</td></tr>';
+      return;
+    }
+    attendanceTableBody.innerHTML = '';
+    data.forEach(rec => {
+      attendanceTableBody.innerHTML += `
+      <tr>
+        <td>${rec.id}</td>
+        <td>${rec.worker_name}</td>
+        <td>${rec.status}</td>
+        <td>${rec.attendance_date}</td>
+      </tr>`;
+    });
+  } catch {
+    attendanceTableBody.innerHTML = '<tr><td colspan="4" class="text-center text-danger">Failed to load attendance records.</td></tr>';
+  }
+}
+
+attendanceForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  attendanceMessage.textContent = '';
+  if(!attendanceForm.checkValidity()){
+    attendanceForm.classList.add('was-validated');
+    return;
+  }
+  const data = {
+    worker_id: attendanceWorker.value,
+    status: attendanceStatus.value,
+    attendance_date: attendanceDate.value
+  };
+  try{
+    const res = await fetch(apiBase + '/attendance',{
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if(res.ok){
+      attendanceMessage.classList.remove('text-danger');
+      attendanceMessage.classList.add('text-success');
+      attendanceMessage.textContent = 'Attendance recorded successfully!';
+      attendanceForm.reset();
+      attendanceForm.classList.remove('was-validated');
+      loadAttendance();
+    }else{
+      attendanceMessage.classList.remove('text-success');
+      attendanceMessage.classList.add('text-danger');
+      attendanceMessage.textContent = result.message || 'Failed to record attendance.';
+    }
+  }catch{
+    attendanceMessage.classList.remove('text-success');
+    attendanceMessage.classList.add('text-danger');
+    attendanceMessage.textContent = 'Network error, please try again.';
+  }
+});
+
+// Payroll
+async function loadUsersForPayroll() {
+  salaryUser.innerHTML = '<option value="">Loading...</option>';
+  deductionUser.innerHTML = '<option value="">Loading...</option>';
+  try {
+    const res = await fetch(apiBase + '/users', { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    salaryUser.innerHTML = '<option value="">Select User</option>';
+    deductionUser.innerHTML = '<option value="">Select User</option>';
+    data.forEach(user => {
+      salaryUser.innerHTML += `<option value="${user.id}">${user.name}</option>`;
+      deductionUser.innerHTML += `<option value="${user.id}">${user.name}</option>`;
+    });
+  } catch {
+    salaryUser.innerHTML = '<option value="">Failed to load users</option>';
+    deductionUser.innerHTML = '<option value="">Failed to load users</option>';
+  }
+}
+
+async function loadSalaries() {
+  salaryMessage.textContent = '';
+  salaryTableBody.innerHTML = '<tr><td colspan="5" class="text-center">Loading...</td></tr>';
+  try {
+    const res = await fetch(apiBase + '/salaries/' + userInfo.id, { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    if(data.length === 0){
+      salaryTableBody.innerHTML = '<tr><td colspan="5" class="text-center">No salary records found.</td></tr>';
+      return;
+    }
+    salaryTableBody.innerHTML = '';
+    data.forEach(rec => {
+      salaryTableBody.innerHTML += `
+      <tr>
+        <td>${rec.id}</td>
+        <td>${userInfo.name}</td>
+        <td>${parseFloat(rec.base_salary).toFixed(2)}</td>
+        <td>${rec.effective_from}</td>
+        <td>${rec.effective_to || ''}</td>
+      </tr>`;
+    });
+  } catch {
+    salaryTableBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Failed to load salaries.</td></tr>';
+  }
+}
+
+salaryForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  salaryMessage.textContent = '';
+  if(!salaryForm.checkValidity()){
+    salaryForm.classList.add('was-validated');
+    return;
+  }
+  const data = {
+    user_id: salaryUser.value,
+    base_salary: salaryBase.value,
+    effective_from: salaryFrom.value,
+    effective_to: salaryTo.value || null
+  };
+  try{
+    const res = await fetch(apiBase + '/salaries',{
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if(res.ok){
+      salaryMessage.classList.remove('text-danger');
+      salaryMessage.classList.add('text-success');
+      salaryMessage.textContent = 'Salary record added!';
+      salaryForm.reset();
+      salaryForm.classList.remove('was-validated');
+      loadSalaries();
+    }else{
+      salaryMessage.classList.remove('text-success');
+      salaryMessage.classList.add('text-danger');
+      salaryMessage.textContent = result.message || 'Failed to add salary.';
+    }
+  }catch{
+    salaryMessage.classList.remove('text-success');
+    salaryMessage.classList.add('text-danger');
+    salaryMessage.textContent = 'Network error, please try again.';
+  }
+});
+
+async function loadDeductions() {
+  deductionMessage.textContent = '';
+  deductionTableBody.innerHTML = '<tr><td colspan="5" class="text-center">Loading...</td></tr>';
+  try {
+    const res = await fetch(apiBase + '/deductions/' + userInfo.id, { headers: authHeaders() });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    if(data.length === 0){
+      deductionTableBody.innerHTML = '<tr><td colspan="5" class="text-center">No deductions found.</td></tr>';
+      return;
+    }
+    deductionTableBody.innerHTML = '';
+    data.forEach(rec => {
+      deductionTableBody.innerHTML += `
+      <tr>
+        <td>${rec.id}</td>
+        <td>${userInfo.name}</td>
+        <td>${parseFloat(rec.amount).toFixed(2)}</td>
+        <td>${rec.reason}</td>
+        <td>${rec.deduction_date}</td>
+      </tr>`;
+    });
+  } catch {
+    deductionTableBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Failed to load deductions.</td></tr>';
+  }
+}
+
+deductionForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  deductionMessage.textContent = '';
+  if(!deductionForm.checkValidity()){
+    deductionForm.classList.add('was-validated');
+    return;
+  }
+  const data = {
+    user_id: deductionUser.value,
+    amount: deductionAmount.value,
+    reason: deductionReason.value.trim(),
+    deduction_date: deductionDate.value
+  };
+  try{
+    const res = await fetch(apiBase + '/deductions',{
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(data)
+    });
+    const result = await res.json();
+    if(res.ok){
+      deductionMessage.classList.remove('text-danger');
+      deductionMessage.classList.add('text-success');
+      deductionMessage.textContent = 'Deduction added!';
+      deductionForm.reset();
+      deductionForm.classList.remove('was-validated');
+      loadDeductions();
+    }else{
+      deductionMessage.classList.remove('text-success');
+      deductionMessage.classList.add('text-danger');
+      deductionMessage.textContent = result.message || 'Failed to add deduction.';
+    }
+  }catch{
+    deductionMessage.classList.remove('text-success');
+    deductionMessage.classList.add('text-danger');
+    deductionMessage.textContent = 'Network error, please try again.';
+  }
+});
+// Initialize UI on page load
+window.onload = () => {
+  renderUI();
+};
+  </script>
+</body>
+</html>
